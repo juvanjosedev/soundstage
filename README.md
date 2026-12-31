@@ -17,6 +17,8 @@ No seu perfil do Owlbear Rodeo, adicione a extensão com este link e ative-a na 
 - Vários sons tocam ao mesmo tempo, com pausar, parar, repetir, volume e **Trocar por…**.
   Tudo vale para a sala inteira; cada pessoa ajusta o próprio volume.
 - Busca por nome, sem diferenciar acentos.
+- Trocar, pausar, continuar e parar fazem uma transição suave (fade de 2,5 s). Um som disparado
+  no pad entra no volume cheio.
 - O som continua com o painel fechado.
 - **Salvar cópia** guarda a biblioteca inteira em um arquivo; **Importar backup** a traz de volta.
 

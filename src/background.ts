@@ -1,20 +1,16 @@
 // Fica viva enquanto a sala está aberta, mesmo com o painel fechado: é aqui que o áudio toca.
-import { type Channel, type SoundInfo, positionAt, stop } from "./core";
+import { type Channel, type SoundInfo, stop } from "./core";
+import { createMixer } from "./mixer";
 import { connect } from "./net";
 import { openStore } from "./store";
-import { type Voice, createVoice } from "./voice";
+import { createVoice } from "./voice";
 import { fetchFiles, serveFiles } from "./transfer";
 
 const net = await connect();
 const store = await openStore(`mesa-de-som-${net.id}`);
 const gm = net.role === "GM";
 
-interface Slot {
-  voice: Voice;
-  sound: string;
-  rev: number;
-}
-const voices = new Map<string, Slot>();
+const mixer = createMixer();
 /** Canais cujo navegador recusou tocar. */
 const refused = new Set<string>();
 let channels: Channel[] = [];
@@ -56,18 +52,11 @@ function sync() {
 }
 
 async function apply() {
-  for (const [key, voice] of voices) {
-    const channel = channels.find((c) => c.key === key);
-    if (!channel || channel.sound !== voice.sound) {
-      voice.voice.destroy();
-      voices.delete(key);
-      refused.delete(key);
-    }
-  }
+  mixer.keep(channels);
+  for (const key of refused) if (!channels.some((c) => c.key === key)) refused.delete(key);
   missing.clear();
   for (const channel of channels) {
-    let voice = voices.get(channel.key);
-    if (!voice) {
+    if (!mixer.has(channel.key, channel.sound)) {
       const src = await source(channel);
       if (!src) {
         missing.add(channel.sound);
@@ -76,21 +65,16 @@ async function apply() {
       }
       const key = channel.key;
       const name = channel.name;
-      const created = createVoice(src, {
-        ended: () => gm && void finished(key),
-        blocked: (value) => setBlocked(key, value),
-        failed: () => gm && net.notify(`Mesa de Som: não foi possível tocar “${name}”. O vídeo ou link pode não permitir.`),
-      });
-      voice = { voice: created, sound: channel.sound, rev: -1 };
-      voices.set(key, voice);
+      mixer.add(channel, ({ started }, current) =>
+        createVoice(src, {
+          started,
+          ended: () => gm && current() && void finished(key),
+          blocked: (value) => current() && setBlocked(key, value),
+          failed: () => gm && current() && net.notify(`Mesa de Som: não foi possível tocar “${name}”. O vídeo ou link pode não permitir.`),
+        }),
+      );
     }
-    voice.voice.configure(channel.loop, Math.min(1, Math.max(0, channel.volume * master)));
-    if (voice.rev !== channel.rev) {
-      voice.rev = channel.rev;
-      voice.voice.seek((duration) => positionAt(channel, Date.now(), duration));
-      if (!channel.playing) voice.voice.pause();
-    }
-    if (channel.playing) voice.voice.play();
+    mixer.update(channel, Math.min(1, Math.max(0, channel.volume * master)));
   }
   report();
 }

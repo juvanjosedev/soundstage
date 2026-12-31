@@ -12,6 +12,8 @@ export interface Voice {
 
 export interface Events {
   ended(): void;
+  /** O som começou a sair de fato. */
+  started(): void;
   blocked(value: boolean): void;
   failed(): void;
 }
@@ -20,6 +22,7 @@ function audioVoice(src: string, events: Events): Voice {
   const audio = new Audio(src);
   let destroyed = false;
   audio.addEventListener("ended", () => events.ended());
+  audio.addEventListener("playing", () => events.started());
   audio.addEventListener("error", () => !destroyed && events.failed());
   return {
     configure(loop, volume) {
@@ -128,7 +131,7 @@ function youtubeVoice(video: string, events: Events): Voice {
             apply();
           },
           onStateChange: ({ data }: { data: number }) => {
-            if (data === PLAYING) events.blocked(false);
+            if (data === PLAYING) (events.blocked(false), events.started());
             if (data !== ENDED || destroyed) return;
             if (loop) (created.seekTo(0, true), created.playVideo());
             else events.ended();
