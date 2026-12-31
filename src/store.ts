@@ -3,6 +3,8 @@ import type { SoundInfo } from "./core";
 
 export interface Sound extends SoundInfo {
   blob?: Blob;
+  /** Pasta só organiza a biblioteca do mestre. */
+  folder?: string;
 }
 
 export interface Store {

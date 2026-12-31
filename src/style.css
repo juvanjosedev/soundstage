@@ -16,7 +16,10 @@ input[type="search"] { width: 100%; }
 ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .playing li:not(.empty) { display: grid; gap: 6px; padding: 8px; border-radius: 10px; background: #ffffff0c; border-left: 4px solid var(--accent); }
 .playing select { max-width: 140px; }
-.sound { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library small { font-size: .75rem; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+.note { margin: 0; color: var(--muted); }
+select[hidden] { display: none; }
+.sound { min-width: 0; flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 form { display: grid; gap: 6px; margin-top: 8px; }
 summary { cursor: pointer; }
 .empty, small { color: var(--muted); }

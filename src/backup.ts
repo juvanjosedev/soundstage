@@ -9,12 +9,13 @@ interface Entry {
   id: string;
   name: string;
   url?: string;
+  folder?: string;
   size: number;
   type: string;
 }
 
 export function pack(sounds: Sound[]): Blob {
-  const entries: Entry[] = sounds.map((s) => ({ id: s.id, name: s.name, url: s.url, size: s.blob?.size ?? 0, type: s.blob?.type ?? "" }));
+  const entries: Entry[] = sounds.map((s) => ({ id: s.id, name: s.name, url: s.url, folder: s.folder, size: s.blob?.size ?? 0, type: s.blob?.type ?? "" }));
   const index = new TextEncoder().encode(JSON.stringify(entries));
   const length = new DataView(new ArrayBuffer(4));
   length.setUint32(0, index.length);
@@ -33,9 +34,10 @@ export async function unpack(file: Blob): Promise<Sound[]> {
     throw invalid;
   }
   let at = start + length;
-  return entries.map(({ id, name, url, size, type }) => {
+  return entries.map(({ id, name, url, folder, size, type }) => {
     if (typeof id !== "string" || typeof name !== "string" || (url && !url.startsWith("https://"))) throw invalid;
     const sound: Sound = { id, name: name.slice(0, LIMITS.name), url, size };
+    if (typeof folder === "string") sound.folder = folder.slice(0, LIMITS.name);
     if (!url) {
       if (at + size > file.size) throw invalid; // cópia incompleta
       sound.blob = file.slice(at, at + size, type);

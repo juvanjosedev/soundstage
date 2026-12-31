@@ -2,21 +2,23 @@
 import { type Channel, type SoundInfo, positionAt, stop } from "./core";
 import { connect } from "./net";
 import { openStore } from "./store";
+import { type Voice, createVoice } from "./voice";
 import { fetchFiles, serveFiles } from "./transfer";
 
 const net = await connect();
 const store = await openStore(`mesa-de-som-${net.id}`);
 const gm = net.role === "GM";
 
-interface Voice {
-  audio: HTMLAudioElement;
+interface Slot {
+  voice: Voice;
   sound: string;
   rev: number;
 }
-const voices = new Map<string, Voice>();
+const voices = new Map<string, Slot>();
+/** Canais cujo navegador recusou tocar. */
+const refused = new Set<string>();
 let channels: Channel[] = [];
 let master = Number(localStorage.getItem("mesa-de-som/volume") ?? 1);
-let blocked = false;
 const missing = new Set<string>();
 const urls = new Map<string, string>();
 let warned = false;
@@ -25,7 +27,7 @@ const downloads = fetchFiles(net, store, () => void sync());
 const serve = serveFiles(net, store);
 
 function report() {
-  void net.send({ type: "status", blocked, missing: missing.size }, "LOCAL");
+  void net.send({ type: "status", blocked: refused.size > 0, missing: missing.size }, "LOCAL");
 }
 
 async function source(channel: Channel): Promise<string | null> {
@@ -39,28 +41,12 @@ async function source(channel: Channel): Promise<string | null> {
   return url;
 }
 
-function start(voice: Voice) {
-  voice.audio.play().then(
-    () => {
-      if (blocked) ((blocked = false), report());
-    },
-    (error: DOMException) => {
-      if (error.name !== "NotAllowedError") return;
-      blocked = true;
-      if (!warned) net.notify("Mesa de Som: o navegador bloqueou o áudio. Clique em qualquer lugar da sala para liberar.");
-      warned = true;
-      report();
-    },
-  );
-}
-
-function seek(voice: Voice, channel: Channel) {
-  const apply = () => {
-    const at = positionAt(channel, Date.now(), voice.audio.duration);
-    if (Math.abs(voice.audio.currentTime - at) > 0.3) voice.audio.currentTime = at;
-  };
-  if (voice.audio.readyState >= 1) apply();
-  else voice.audio.addEventListener("loadedmetadata", apply, { once: true });
+function setBlocked(key: string, blocked: boolean) {
+  if (blocked === refused.has(key)) return;
+  blocked ? refused.add(key) : refused.delete(key);
+  if (blocked && !warned) net.notify("Mesa de Som: o navegador bloqueou o áudio. Clique em qualquer lugar da sala para liberar.");
+  warned ||= blocked;
+  report();
 }
 
 let queue = Promise.resolve();
@@ -73,9 +59,9 @@ async function apply() {
   for (const [key, voice] of voices) {
     const channel = channels.find((c) => c.key === key);
     if (!channel || channel.sound !== voice.sound) {
-      voice.audio.pause();
-      voice.audio.removeAttribute("src");
+      voice.voice.destroy();
       voices.delete(key);
+      refused.delete(key);
     }
   }
   missing.clear();
@@ -88,20 +74,23 @@ async function apply() {
         if (!gm) downloads.want(channel.sound, true);
         continue;
       }
-      voice = { audio: new Audio(src), sound: channel.sound, rev: -1 };
-      voices.set(channel.key, voice);
       const key = channel.key;
-      voice.audio.addEventListener("ended", () => gm && void finished(key));
+      const name = channel.name;
+      const created = createVoice(src, {
+        ended: () => gm && void finished(key),
+        blocked: (value) => setBlocked(key, value),
+        failed: () => gm && net.notify(`Mesa de Som: não foi possível tocar “${name}”. O vídeo ou link pode não permitir.`),
+      });
+      voice = { voice: created, sound: channel.sound, rev: -1 };
+      voices.set(key, voice);
     }
-    voice.audio.loop = channel.loop;
-    voice.audio.volume = Math.min(1, Math.max(0, channel.volume * master));
+    voice.voice.configure(channel.loop, Math.min(1, Math.max(0, channel.volume * master)));
     if (voice.rev !== channel.rev) {
       voice.rev = channel.rev;
-      seek(voice, channel);
-      if (!channel.playing) voice.audio.pause();
+      voice.voice.seek((duration) => positionAt(channel, Date.now(), duration));
+      if (!channel.playing) voice.voice.pause();
     }
-    const over = !channel.loop && voice.audio.ended;
-    if (channel.playing && voice.audio.paused && !over) start(voice);
+    if (channel.playing) voice.voice.play();
   }
   report();
 }
@@ -144,4 +133,4 @@ if (gm) void sendIndex();
 else void net.send({ type: "hello" }, "REMOTE");
 
 // Retoma sozinho se o navegador liberar o áudio ou se um download tiver falhado.
-setInterval(() => (blocked || missing.size > 0) && void sync(), 4000);
+setInterval(() => (refused.size > 0 || missing.size > 0) && void sync(), 4000);

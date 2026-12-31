@@ -10,7 +10,10 @@ No seu perfil do Owlbear Rodeo, adicione a extensão com este link e ative-a na 
 
 ## O que faz
 
-- O mestre importa arquivos de áudio (até 30 MB cada) ou adiciona links `https` diretos.
+- O mestre importa arquivos de áudio (até 30 MB cada), links de áudio `https` ou links do YouTube.
+- **Restaurar cópia** também lê o backup `.json` do OwlSound, com as pastas.
+- Sons do YouTube tocam pelo player do próprio YouTube em cada navegador: podem ter anúncios, e
+  alguns vídeos não permitem ser tocados fora do site.
 - Vários sons tocam ao mesmo tempo, com pausar, parar, repetir, volume e **Trocar por…**.
   Tudo vale para a sala inteira; cada pessoa ajusta o próprio volume.
 - Busca por nome, sem diferenciar acentos.

@@ -24,7 +24,7 @@ export interface Channel {
   rev: number;
 }
 
-export const LIMITS = { channels: 12, name: 60, url: 500, fileBytes: 30 * 1024 * 1024 };
+export const LIMITS = { channels: 12, name: 100, url: 500, fileBytes: 30 * 1024 * 1024 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
