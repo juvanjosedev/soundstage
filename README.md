@@ -1,0 +1,34 @@
+# soundstage: Mesa de Som
+
+Extensão de soundboard para o [Owlbear Rodeo](https://www.owlbear.rodeo) 2.0.
+
+## Instalar
+
+No seu perfil do Owlbear Rodeo, adicione a extensão com este link e ative-a na sala:
+
+    https://juvanjosedev.github.io/soundstage/manifest.json
+
+## O que faz
+
+- O mestre importa arquivos de áudio (até 30 MB cada) ou adiciona links `https` diretos.
+- Vários sons tocam ao mesmo tempo, com pausar, parar, repetir, volume e **Trocar por…**.
+  Tudo vale para a sala inteira; cada pessoa ajusta o próprio volume.
+- Busca por nome, sem diferenciar acentos.
+- O som continua com o painel fechado.
+- **Salvar cópia** guarda a biblioteca inteira em um arquivo; **Restaurar cópia** a traz de volta.
+
+## Bom saber
+
+- A biblioteca fica no navegador do mestre, não neste repositório. Em outro endereço,
+  navegador ou computador ela começa vazia.
+- Os arquivos vão direto do mestre para cada jogador (WebRTC). Em redes muito restritas essa
+  ligação pode falhar; nesse caso, use sons por link.
+- Se o navegador bloquear o áudio, um aviso pede um clique na sala.
+
+## Desenvolver
+
+    npm install
+    npm run dev
+
+Abra `http://localhost:5173/demo.html` para simular mestre e jogador. Cada envio para a
+branch `main` publica o site pelo GitHub Actions.

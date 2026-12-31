@@ -1,0 +1,17 @@
+{
+  "name": "Mesa de Som",
+  "version": "0.1.0",
+  "manifest_version": 1,
+  "description": "Soundboard do mestre: importe sons e toque vários ao mesmo tempo para a sala toda.",
+  "author": "juvanjosedev",
+  "icon": "icon.svg",
+  "action": {
+    "title": "Mesa de Som",
+    "icon": "icon.svg",
+    "popover": "index.html",
+    "width": 380,
+    "height": 600
+  },
+  "background_url": "background.html",
+  "permissions": [{ "name": "autoplay", "reason": "Tocar para todos os sons que o mestre ativar" }]
+}
