@@ -1,3 +1,7 @@
+import "@fontsource/barlow/latin-400.css";
+import "@fontsource/barlow/latin-600.css";
+import "@fontsource/barlow-condensed/latin-600.css";
+import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
 import { el } from "./dom";
 import { pack, unpack } from "./backup";
@@ -16,6 +20,7 @@ let channels = await net.getChannels();
 let sounds: Sound[] = gm ? await store.all() : [];
 let query = "";
 let folder = "";
+let removing = false;
 let master = Number(localStorage.getItem("mesa-de-som/volume") ?? 1);
 
 const button = (textContent: string, onclick: () => void, className = "") =>
@@ -40,29 +45,33 @@ const showError = (error: unknown) => (problem.textContent = error instanceof Er
 // --- montagem única: os campos não perdem o foco quando a lista muda ---
 const status = el("p", { className: "warn" });
 const playing = el("ul", { className: "playing" });
-const folders = el("select", {});
-folders.setAttribute("aria-label", "Pasta");
-folders.onchange = () => ((folder = folders.value), renderLibrary());
+const folders = el("div", { className: "folders" });
+folders.setAttribute("role", "group");
+folders.setAttribute("aria-label", "Pastas");
 const notice = el("p", { className: "note" });
 const library = el("ul", { className: "library" });
-const masterRow = el(
-  "label",
-  { className: "row" },
-  "Seu volume",
-  slider(master, "Seu volume", (v) => {
-    master = v;
-    localStorage.setItem("mesa-de-som/volume", String(v));
-    void net.send({ type: "volume", value: v }, "LOCAL");
-  }),
+const stopAll = button("Parar tudo", () => update(() => []), "quiet");
+
+const volume = slider(master, "Seu volume", (v) => {
+  master = v;
+  localStorage.setItem("mesa-de-som/volume", String(v));
+  void net.send({ type: "volume", value: v }, "LOCAL");
+});
+app.append(
+  el("header", {}, el("h1", { textContent: "Mesa de Som" }), el("label", { className: "master" }, "Seu volume", volume)),
+  status,
+  problem,
+  el("section", { className: "air" }, el("div", { className: "bar" }, el("h2", { textContent: "No ar" }), ...(gm ? [stopAll] : [])), playing),
 );
-app.append(el("h1", { textContent: "Mesa de Som" }), masterRow, status, problem, el("h2", { textContent: "Tocando agora" }), playing);
 
 if (gm) {
   const files = el("input", { type: "file", accept: "audio/*", multiple: true, hidden: true });
   files.onchange = () => void importFiles([...(files.files ?? [])]).then(() => (files.value = ""));
+  const backup = el("input", { type: "file", accept: ".mesadesom,.json,application/json", hidden: true });
+  backup.onchange = () => void restore(backup.files?.[0]).then(() => (backup.value = ""));
   const linkName = el("input", { placeholder: "Nome", maxLength: LIMITS.name, required: true });
   const linkUrl = el("input", { placeholder: "Link do YouTube ou de um áudio", type: "url", maxLength: LIMITS.url, required: true });
-  const form = el("form", {}, linkName, linkUrl, el("button", { textContent: "Adicionar" }));
+  const form = el("form", {}, linkName, linkUrl, el("button", { textContent: "Adicionar", className: "primary" }));
   form.onsubmit = (event) => {
     event.preventDefault();
     if (!linkUrl.value.startsWith("https://")) return void showError("O link precisa começar com https://");
@@ -71,20 +80,31 @@ if (gm) {
   const find = el("input", { type: "search", placeholder: "Pesquisar sons…" });
   find.setAttribute("aria-label", "Pesquisar sons");
   find.oninput = () => ((query = find.value), renderLibrary());
-  const backup = el("input", { type: "file", accept: ".mesadesom,.json,application/json", hidden: true });
-  backup.onchange = () => void restore(backup.files?.[0]).then(() => (backup.value = ""));
+  const remove = button("Remover sons", () => {
+    removing = !removing;
+    remove.textContent = removing ? "Concluir remoção" : "Remover sons";
+    remove.setAttribute("aria-pressed", String(removing));
+    renderLibrary();
+  }, "quiet");
+  remove.setAttribute("aria-pressed", "false");
   app.append(
-    el("h2", { textContent: "Biblioteca" }),
-    el("div", { className: "row" }, button("Importar arquivos", () => files.click(), "primary"), button("Parar tudo", () => update(() => [])), files),
-    el("details", {}, el("summary", { textContent: "Adicionar por link" }), form),
-    folders,
-    find,
-    library,
-    el("h2", { textContent: "Segurança" }),
-    el("small", { textContent: "Os sons ficam neste navegador. Guarde uma cópia no computador para nunca perdê-los." }),
-    el("div", { className: "row" }, button("Salvar cópia", saveCopy), button("Restaurar cópia", () => backup.click()), backup),
-    el("small", { textContent: "Restaurar também aceita o backup .json do OwlSound." }),
-    notice,
+    el(
+      "section",
+      {},
+      el("div", { className: "bar" }, el("h2", { textContent: "Biblioteca" }), remove),
+      el("div", { className: "imports" }, button("Importar arquivos", () => files.click()), button("Importar backup", () => backup.click()), files, backup),
+      notice,
+      find,
+      folders,
+      library,
+      el("details", {}, el("summary", { textContent: "Adicionar por link" }), form),
+      el(
+        "footer",
+        {},
+        el("small", { textContent: "Os sons ficam neste navegador. Guarde uma cópia para não perdê-los." }),
+        button("Salvar cópia", saveCopy),
+      ),
+    ),
   );
   app.ondragover = (e) => e.preventDefault();
   app.ondrop = (e) => (e.preventDefault(), void importFiles([...(e.dataTransfer?.files ?? [])]));
@@ -134,7 +154,7 @@ async function restore(file?: File) {
     const { sounds: found, skipped } = json ? parseOwlSound(await file.text()) : { sounds: await unpack(file), skipped: 0 };
     for (const sound of found) await store.put(sound);
     await reload();
-    notice.textContent = `${found.length} sons restaurados.${skipped ? ` ${skipped} de um tipo não suportado ficaram de fora.` : ""}`;
+    notice.textContent = `${found.length} sons importados.${skipped ? ` ${skipped} de um tipo não suportado ficaram de fora.` : ""}`;
   } catch (error) {
     showError(error);
   }
@@ -142,9 +162,29 @@ async function restore(file?: File) {
 
 const info = ({ id, name, url, size }: Sound): SoundInfo => ({ id, name, url, size });
 
+/** Cada pasta tem sua cor, usada nos pads, nos filtros e nos canais. */
+const COLORS = ["#ff7a68", "#5cc8ff", "#b69cff", "#62d9a2", "#ff8fc7", "#e3d45c", "#4fd6d6", "#ffa552"];
+const folderNames = () => [...new Set(sounds.flatMap((s) => s.folder ?? []))].sort((a, b) => a.localeCompare(b));
+const colorOf = (name?: string) => (name ? COLORS[folderNames().indexOf(name) % COLORS.length] : "#a9b8c8");
+
+function tinted<T extends HTMLElement>(node: T, color: string): T {
+  node.style.setProperty("--tone", color);
+  return node;
+}
+
 function channelRow(channel: Channel) {
-  const head = el("div", { className: "row" }, el("strong", { textContent: channel.name }), el("small", { textContent: channel.playing ? "tocando" : "pausado" }));
-  if (!gm) return el("li", {}, head);
+  const meter = el("span", { className: "meter" }, el("i"), el("i"), el("i"));
+  meter.setAttribute("aria-hidden", "true");
+  const head = el(
+    "div",
+    { className: "title" },
+    meter,
+    el("strong", { textContent: channel.name }),
+    el("small", { textContent: channel.playing ? "tocando" : "pausado" }),
+  );
+  const row = el("li", { className: channel.playing ? "strip live" : "strip" }, head);
+  tinted(row, colorOf(sounds.find((s) => s.id === channel.sound)?.folder));
+  if (!gm) return row;
   const loop = el("input", { type: "checkbox", checked: channel.loop });
   loop.onchange = () => update((c) => patch(c, channel.key, { loop: loop.checked }));
   const change = el("select", {}, el("option", { value: "", textContent: "Trocar por…" }), ...sounds.map((s) => el("option", { value: s.id, textContent: s.folder ? `${s.folder} / ${s.name}` : s.name })));
@@ -153,54 +193,76 @@ function channelRow(channel: Channel) {
     const sound = sounds.find((s) => s.id === change.value);
     if (sound) update((c) => swap(c, channel.key, info(sound), Date.now()));
   };
-  return el(
-    "li",
-    {},
-    head,
+  row.append(
     el(
       "div",
-      { className: "row" },
+      { className: "controls" },
       button(channel.playing ? "Pausar" : "Continuar", () => update((c) => setPlaying(c, channel.key, !channel.playing, Date.now()))),
       button("Parar", () => update((c) => stop(c, channel.key))),
-      el("label", {}, loop, " Repetir"),
+      el("label", { className: "loop" }, loop, "Repetir"),
     ),
-    el("div", { className: "row" }, slider(channel.volume, `Volume de ${channel.name}`, (v) => update((c) => patch(c, channel.key, { volume: v }))), change),
+    el("div", { className: "controls" }, slider(channel.volume, `Volume de ${channel.name}`, (v) => update((c) => patch(c, channel.key, { volume: v }))), change),
   );
+  return row;
 }
 
 function renderPlaying() {
-  playing.replaceChildren(...(channels.length ? channels.map(channelRow) : [el("li", { className: "empty", textContent: "Nada tocando." })]));
+  stopAll.hidden = !channels.length;
+  playing.parentElement!.classList.toggle("busy", channels.length > 0);
+  playing.replaceChildren(
+    ...(channels.length
+      ? channels.map(channelRow)
+      : [el("li", { className: "empty", textContent: gm ? "Silêncio na mesa. Toque um pad abaixo." : "Silêncio na mesa." })]),
+  );
+}
+
+function renderFolders(names: string[]) {
+  const chip = (value: string, text: string) => {
+    const node = button(text, () => ((folder = value), renderLibrary()), "chip");
+    node.setAttribute("aria-pressed", String(folder === value));
+    return tinted(node, value ? colorOf(value) : "#eef2f6");
+  };
+  folders.hidden = !names.length;
+  folders.replaceChildren(chip("", "Todas"), ...names.map((n) => chip(n, n)));
+}
+
+function pad(sound: Sound) {
+  const on = channels.filter((c) => c.sound === sound.id && c.playing).length;
+  const node = button("", () => (removing ? void discard(sound) : update((c) => play(c, info(sound), Date.now()))), "sound");
+  node.append(
+    el("span", { className: "name", textContent: sound.name }),
+    el("span", { className: "tag", textContent: removing ? "remover" : [sound.folder, on > 1 ? `×${on}` : ""].filter(Boolean).join(" ") }),
+  );
+  node.dataset.id = sound.id;
+  node.title = sound.url && youtubeId(sound.url) ? `${sound.name} (YouTube)` : sound.name;
+  node.setAttribute("aria-label", removing ? `Remover ${sound.name}` : sound.name);
+  node.classList.toggle("on", on > 0);
+  node.classList.toggle("removing", removing);
+  return el("li", {}, tinted(node, colorOf(sound.folder)));
+}
+
+async function discard(sound: Sound) {
+  if (!confirm(`Remover “${sound.name}” da biblioteca?`)) return;
+  await store.remove(sound.id);
+  update((c) => c.filter((x) => x.sound !== sound.id));
+  await reload();
 }
 
 function renderLibrary() {
   if (!gm) return;
-  const names = [...new Set(sounds.flatMap((s) => s.folder ?? []))].sort((a, b) => a.localeCompare(b));
+  const names = folderNames();
   if (!names.includes(folder)) folder = "";
-  folders.hidden = !names.length;
-  folders.replaceChildren(el("option", { value: "", textContent: "Todas as pastas" }), ...names.map((n) => el("option", { value: n, textContent: n })));
-  folders.value = folder;
+  renderFolders(names);
   const found = search(folder ? sounds.filter((s) => s.folder === folder) : sounds, query);
-  library.replaceChildren(
-    ...found.map((sound) =>
-      el(
-        "li",
-        { className: "row" },
-        button("▶ " + sound.name, () => update((c) => play(c, info(sound), Date.now())), "sound"),
-        el("small", { textContent: [sound.folder, sound.url && youtubeId(sound.url) ? "YouTube" : ""].filter(Boolean).join(" · ") }),
-        button("✕", async () => {
-          if (!confirm(`Remover “${sound.name}” da biblioteca?`)) return;
-          await store.remove(sound.id);
-          update((c) => c.filter((x) => x.sound !== sound.id));
-          await reload();
-        }, "ghost"),
-      ),
-    ),
-  );
+  // Recriar os pads não pode tirar o foco de quem usa o teclado.
+  const focused = (document.activeElement as HTMLElement | null)?.dataset.id;
+  library.replaceChildren(...found.map(pad));
+  if (focused) library.querySelector<HTMLElement>(`[data-id="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   if (!found.length)
     library.append(el("li", { className: "empty", textContent: sounds.length ? "Nenhum som com esse nome." : "Importe o primeiro som." }));
 }
 
-net.onChannels((next) => ((channels = next), renderPlaying()));
+net.onChannels((next) => ((channels = next), renderPlaying(), renderLibrary()));
 net.onMessage((message, from) => {
   if (message.type !== "status" || from.connection !== net.connection) return;
   status.textContent = message.blocked

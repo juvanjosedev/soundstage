@@ -11,14 +11,14 @@ No seu perfil do Owlbear Rodeo, adicione a extensão com este link e ative-a na 
 ## O que faz
 
 - O mestre importa arquivos de áudio (até 30 MB cada), links de áudio `https` ou links do YouTube.
-- **Restaurar cópia** também lê o backup `.json` do OwlSound, com as pastas.
+- **Importar backup** lê o backup `.json` do OwlSound, com as pastas, e as cópias da Mesa de Som.
 - Sons do YouTube tocam pelo player do próprio YouTube em cada navegador: podem ter anúncios, e
   alguns vídeos não permitem ser tocados fora do site.
 - Vários sons tocam ao mesmo tempo, com pausar, parar, repetir, volume e **Trocar por…**.
   Tudo vale para a sala inteira; cada pessoa ajusta o próprio volume.
 - Busca por nome, sem diferenciar acentos.
 - O som continua com o painel fechado.
-- **Salvar cópia** guarda a biblioteca inteira em um arquivo; **Restaurar cópia** a traz de volta.
+- **Salvar cópia** guarda a biblioteca inteira em um arquivo; **Importar backup** a traz de volta.
 
 ## Bom saber
 
